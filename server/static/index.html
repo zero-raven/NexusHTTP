@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusHTTP — Lightweight Web Server</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    /* ── Page-specific: landing page ── */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Animated grid background */
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(99,102,241,.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,102,241,.07) 1px, transparent 1px);
+      background-size: 40px 40px;
+      animation: gridPan 20s linear infinite;
+    }
+    @keyframes gridPan {
+      0%   { background-position: 0 0; }
+      100% { background-position: 40px 40px; }
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      border: 1px solid var(--accent-dim);
+      padding: .3rem .9rem;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: .75rem;
+      color: var(--accent);
+      margin-bottom: 2rem;
+      position: relative;
+    }
+    .hero-badge::before {
+      content: '';
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: .4; transform: scale(.7); }
+    }
+
+    .hero-title {
+      font-family: var(--sans);
+      font-size: clamp(3rem, 8vw, 7rem);
+      font-weight: 800;
+      line-height: .95;
+      letter-spacing: -.03em;
+      position: relative;
+      margin-bottom: 1.5rem;
+    }
+    .hero-title .line1 { color: var(--text-primary); }
+    .hero-title .line2 {
+      background: linear-gradient(135deg, var(--accent) 0%, #a78bfa 50%, var(--cyan) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-subtitle {
+      font-family: var(--mono);
+      font-size: .95rem;
+      color: var(--text-muted);
+      max-width: 600px;
+      margin: 0 auto 3rem;
+      line-height: 1.7;
+    }
+    .hero-subtitle span { color: var(--accent); }
+
+    .hero-cta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 4rem;
+      position: relative;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      padding: .75rem 2rem;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: .9rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: all .2s;
+      box-shadow: 0 0 30px rgba(99,102,241,.4);
+    }
+    .btn-primary:hover {
+      background: #818cf8;
+      box-shadow: 0 0 50px rgba(99,102,241,.7);
+      transform: translateY(-2px);
+    }
+
+    .btn-outline {
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: .75rem 2rem;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: .9rem;
+      text-decoration: none;
+      transition: all .2s;
+      backdrop-filter: blur(8px);
+    }
+    .btn-outline:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    /* ── Terminal window ── */
+    .terminal-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 700px;
+      margin: 0 auto;
+    }
+    .terminal-glow {
+      position: absolute;
+      inset: -20px;
+      background: radial-gradient(ellipse, rgba(99,102,241,.2) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .terminal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      text-align: left;
+    }
+    .terminal-bar {
+      background: #1a1a2e;
+      padding: .75rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+    .dot-r { background: #ff5f56; }
+    .dot-y { background: #ffbd2e; }
+    .dot-g { background: #27c93f; }
+    .terminal-title {
+      flex: 1;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: .8rem;
+      color: var(--text-muted);
+    }
+    .terminal-body {
+      padding: 1.5rem;
+      font-family: var(--mono);
+      font-size: .82rem;
+      line-height: 1.8;
+      min-height: 280px;
+    }
+    .t-dim    { color: #4a4a6a; }
+    .t-green  { color: var(--green); }
+    .t-cyan   { color: var(--cyan); }
+    .t-yellow { color: var(--yellow); }
+    .t-white  { color: var(--text-primary); }
+    .t-accent { color: var(--accent); }
+    .t-red    { color: var(--red); }
+
+    .cursor {
+      display: inline-block;
+      width: 8px; height: 1em;
+      background: var(--accent);
+      vertical-align: text-bottom;
+      animation: blink 1s step-end infinite;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0; }
+    }
+
+    /* ── Feature grid ── */
+    .features {
+      padding: 6rem 2rem;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .section-label {
+      font-family: var(--mono);
+      font-size: .8rem;
+      color: var(--accent);
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+    .section-title {
+      font-family: var(--sans);
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 1rem;
+    }
+    .section-sub {
+      color: var(--text-muted);
+      font-size: .95rem;
+      max-width: 500px;
+      line-height: 1.7;
+      margin-bottom: 3rem;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1.5rem;
+    }
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.75rem;
+      transition: all .3s;
+      position: relative;
+      overflow: hidden;
+    }
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--cyan));
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform .3s;
+    }
+    .feature-card:hover {
+      border-color: var(--accent-dim);
+      transform: translateY(-4px);
+      box-shadow: 0 20px 40px rgba(0,0,0,.3);
+    }
+    .feature-card:hover::before { transform: scaleX(1); }
+
+    .feature-icon {
+      width: 44px; height: 44px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+      margin-bottom: 1rem;
+    }
+    .feature-icon.purple { background: rgba(99,102,241,.15); }
+    .feature-icon.cyan   { background: rgba(34,211,238,.15); }
+    .feature-icon.green  { background: rgba(52,211,153,.15); }
+    .feature-icon.yellow { background: rgba(251,191,36,.15); }
+    .feature-icon.red    { background: rgba(248,113,113,.15); }
+    .feature-icon.pink   { background: rgba(244,114,182,.15); }
+
+    .feature-name {
+      font-family: var(--sans);
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: .5rem;
+    }
+    .feature-desc {
+      font-size: .875rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* ── Architecture quick-view ── */
+    .arch-section {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 5rem 2rem;
+    }
+    .arch-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem;
+      align-items: center;
+    }
+    @media (max-width: 768px) {
+      .arch-inner { grid-template-columns: 1fr; gap: 2rem; }
+    }
+
+    .arch-diagram {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      font-family: var(--mono);
+      font-size: .78rem;
+      line-height: 2;
+      color: var(--text-muted);
+    }
+    .arch-diagram .h { color: var(--accent); font-weight: 700; }
+    .arch-diagram .c { color: var(--cyan); }
+    .arch-diagram .g { color: var(--green); }
+    .arch-diagram .y { color: var(--yellow); }
+
+    /* ── CN concepts tags ── */
+    .cn-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .6rem;
+      margin-top: 2rem;
+    }
+    .cn-tag {
+      background: rgba(99,102,241,.1);
+      border: 1px solid rgba(99,102,241,.3);
+      color: var(--accent);
+      padding: .3rem .8rem;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: .75rem;
+    }
+
+    /* ── Stats bar ── */
+    .stats-bar {
+      max-width: 1100px;
+      margin: 5rem auto;
+      padding: 0 2rem;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    @media (max-width: 600px) {
+      .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-item {
+      background: var(--surface);
+      padding: 2rem;
+      text-align: center;
+    }
+    .stat-number {
+      font-family: var(--sans);
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      display: block;
+    }
+    .stat-label {
+      font-family: var(--mono);
+      font-size: .78rem;
+      color: var(--text-muted);
+      margin-top: .3rem;
+    }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: .8rem;
+      color: var(--text-muted);
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+
+  <!-- ── Navigation ── -->
+  <nav class="nav">
+    <a href="/" class="nav-logo">Nexus<span>HTTP</span></a>
+    <div class="nav-links">
+      <a href="/dashboard.html">Dashboard</a>
+      <a href="/architecture.html">Architecture</a>
+      <a href="/logs.html">Logs</a>
+    </div>
+    <a href="/dashboard.html" class="nav-cta">Live Stats →</a>
+  </nav>
+
+  <!-- ── Hero ── -->
+  <section class="hero">
+    <div class="hero-badge">
+      <span></span> Computer Networks Mini-Project — NexusHTTP/1.1
+    </div>
+
+    <h1 class="hero-title">
+      <span class="line1">Lightweight</span><br>
+      <span class="line2">Multi-Threaded</span><br>
+      <span class="line1">Web Server</span>
+    </h1>
+
+    <p class="hero-subtitle">
+      A production-style HTTP server built from scratch with raw
+      <span>TCP sockets</span>, a <span>thread pool</span>,
+      <span>LRU caching</span>, and a live metrics dashboard.
+      Zero frameworks — pure Python.
+    </p>
+
+    <div class="hero-cta">
+      <a href="/dashboard.html" class="btn-primary">Open Dashboard</a>
+      <a href="/architecture.html" class="btn-outline">Architecture</a>
+      <a href="/logs.html" class="btn-outline">Live Logs</a>
+    </div>
+
+    <!-- Terminal window -->
+    <div class="terminal-wrap">
+      <div class="terminal-glow"></div>
+      <div class="terminal">
+        <div class="terminal-bar">
+          <div class="dot dot-r"></div>
+          <div class="dot dot-y"></div>
+          <div class="dot dot-g"></div>
+          <span class="terminal-title">server.py — NexusHTTP</span>
+        </div>
+        <div class="terminal-body" id="terminal-body">
+          <!-- JS will type lines here -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Stats bar (live) ── -->
+  <div class="stats-bar" id="stats-bar">
+    <div class="stat-item">
+      <span class="stat-number" id="s-requests">—</span>
+      <div class="stat-label">Total Requests</div>
+    </div>
+    <div class="stat-item">
+      <span class="stat-number" id="s-rps">—</span>
+      <div class="stat-label">Requests / sec</div>
+    </div>
+    <div class="stat-item">
+      <span class="stat-number" id="s-cache">—</span>
+      <div class="stat-label">Cache Hit Ratio</div>
+    </div>
+    <div class="stat-item">
+      <span class="stat-number" id="s-latency">—</span>
+      <div class="stat-label">Avg Latency</div>
+    </div>
+  </div>
+
+  <!-- ── Features ── -->
+  <section class="features">
+    <div class="section-label">Core Capabilities</div>
+    <h2 class="section-title">Everything from scratch</h2>
+    <p class="section-sub">
+      No Flask. No Django. No frameworks. Every byte of HTTP protocol
+      is hand-crafted and visible in the source.
+    </p>
+
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="feature-icon purple">🔌</div>
+        <div class="feature-name">TCP Socket Server</div>
+        <p class="feature-desc">
+          Raw POSIX socket programming with SO_REUSEADDR,
+          keep-alive, and configurable backlog. Full control
+          over the network layer.
+        </p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon cyan">🧵</div>
+        <div class="feature-name">Thread Pool</div>
+        <p class="feature-desc">
+          Fixed-size worker pool with bounded task queue. 
+          Pre-spawned threads eliminate creation overhead and
+          provide natural backpressure.
+        </p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon green">⚡</div>
+        <div class="feature-name">LRU Cache</div>
+        <p class="feature-desc">
+          Adaptive Least-Recently-Used cache with TTL expiry,
+          byte budget limits, and per-entry hit tracking.
+          Serves cached responses in microseconds.
+        </p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon yellow">🔍</div>
+        <div class="feature-name">HTTP Parser</div>
+        <p class="feature-desc">
+          Manual RFC 7230 parser that extracts method, path,
+          headers, and body from raw bytes. Includes path
+          traversal prevention.
+        </p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon red">📊</div>
+        <div class="feature-name">Live Metrics</div>
+        <p class="feature-desc">
+          Req/sec, p99 latency, cache hit ratio, active
+          connections, and bytes sent — all updated in real-time
+          via a polling JSON API.
+        </p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon pink">🗜️</div>
+        <div class="feature-name">Gzip Compression</div>
+        <p class="feature-desc">
+          Transparent content-encoding negotiation. Server
+          inspects Accept-Encoding header and compresses
+          responses above the configurable threshold.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Architecture section ── -->
+  <div class="arch-section">
+    <div class="arch-inner">
+      <div>
+        <div class="section-label">How It Works</div>
+        <h2 class="section-title">Clean, modular<br>architecture</h2>
+        <p class="section-sub">
+          The request lifecycle is fully traceable from TCP accept()
+          to HTTP response bytes — every step is a separate,
+          documented Python module.
+        </p>
+
+        <div class="cn-tags">
+          <span class="cn-tag">TCP/IP</span>
+          <span class="cn-tag">HTTP/1.1</span>
+          <span class="cn-tag">Keep-Alive</span>
+          <span class="cn-tag">Thread Pool</span>
+          <span class="cn-tag">LRU Cache</span>
+          <span class="cn-tag">Gzip</span>
+          <span class="cn-tag">MIME Types</span>
+          <span class="cn-tag">SO_REUSEADDR</span>
+          <span class="cn-tag">Path Traversal</span>
+          <span class="cn-tag">Backpressure</span>
+        </div>
+      </div>
+
+      <div class="arch-diagram">
+        <div class="h">Client TCP Connection</div>
+        <div>  │</div>
+        <div>  ▼</div>
+        <div class="c">accept() → thread_pool.submit(conn)</div>
+        <div>  │</div>
+        <div>  ▼  <span class="g">[Worker Thread]</span></div>
+        <div class="y">RequestParser.parse()</div>
+        <div>  ├─ request line  (method, path, version)</div>
+        <div>  ├─ headers       (name: value pairs)</div>
+        <div>  └─ body          (if Content-Length > 0)</div>
+        <div>  │</div>
+        <div>  ▼</div>
+        <div class="c">Router.dispatch(request)</div>
+        <div>  ├─ /api/* → JSON handler</div>
+        <div>  └─ /*    → static file</div>
+        <div>        ├─ cache.get(path)  <span class="g">[HIT]</span></div>
+        <div>        └─ open(file)       <span class="y">[MISS]</span></div>
+        <div>  │</div>
+        <div>  ▼</div>
+        <div class="g">ResponseBuilder.build()</div>
+        <div>  └─ conn.sendall(bytes)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Footer ── -->
+  <footer>
+    <p>NexusHTTP — Computer Networks Mini-Project &nbsp;|&nbsp;
+      <a href="/dashboard.html">Dashboard</a> ·
+      <a href="/architecture.html">Architecture</a> ·
+      <a href="/logs.html">Logs</a>
+    </p>
+  </footer>
+
+  <!-- ── Scripts ── -->
+  <script>
+    // ── Terminal typing animation ─────────────────────────
+    const lines = [
+      { text: '$ python server.py --port 8080 --threads 50', cls: 't-dim' },
+      { text: '', cls: '' },
+      { text: '  ███╗   ██╗███████╗██╗  ██╗██╗   ██╗███████╗', cls: 't-accent' },
+      { text: '  NexusHTTP v1.1 — Lightweight HTTP Server', cls: 't-white' },
+      { text: '', cls: '' },
+      { text: '  ● Binding socket  0.0.0.0:8080 ...', cls: 't-dim' },
+      { text: '  ● Starting thread pool (50 workers) ...', cls: 't-dim' },
+      { text: '  ● Cache enabled   256 items / 50 MB budget', cls: 't-dim' },
+      { text: '  ● Gzip compression ON (min 1 KB)', cls: 't-dim' },
+      { text: '', cls: '' },
+      { text: '  ✓ Server READY at http://0.0.0.0:8080', cls: 't-green' },
+      { text: '', cls: '' },
+      { text: '00:00:01  INFO  [HIT] GET  /index.html  → 200  0.3ms  from 127.0.0.1', cls: 't-green' },
+      { text: '00:00:01  INFO  [---] GET  /api/metrics → 200  1.2ms  from 127.0.0.1', cls: 't-cyan' },
+      { text: '00:00:02  INFO  [HIT] GET  /css/style.css → 200  0.1ms', cls: 't-green' },
+      { text: '00:00:02  WARN  [---] GET  /secret.txt  → 404  0.8ms', cls: 't-yellow' },
+    ];
+
+    const body = document.getElementById('terminal-body');
+    let lineIdx = 0, charIdx = 0;
+    let currentEl = null;
+
+    function tick() {
+      if (lineIdx >= lines.length) {
+        // Add blinking cursor at end
+        body.innerHTML += '<span class="cursor"></span>';
+        return;
+      }
+      const line = lines[lineIdx];
+      if (charIdx === 0) {
+        currentEl = document.createElement('div');
+        if (line.cls) currentEl.className = line.cls;
+        body.appendChild(currentEl);
+      }
+      if (charIdx < line.text.length) {
+        currentEl.textContent += line.text[charIdx];
+        charIdx++;
+        setTimeout(tick, 18);
+      } else {
+        lineIdx++; charIdx = 0;
+        setTimeout(tick, line.text.length ? 60 : 30);
+      }
+    }
+    setTimeout(tick, 800);
+
+    // ── Live stats polling ────────────────────────────────
+    async function fetchStats() {
+      try {
+        const r = await fetch('/api/metrics');
+        const d = await r.json();
+        document.getElementById('s-requests').textContent = d.total_requests.toLocaleString();
+        document.getElementById('s-rps').textContent = d.requests_per_sec.toFixed(1);
+        document.getElementById('s-cache').textContent = (d.cache?.hit_ratio ?? 0) + '%';
+        document.getElementById('s-latency').textContent = d.avg_response_ms.toFixed(1) + 'ms';
+      } catch {}
+    }
+    fetchStats();
+    setInterval(fetchStats, 3000);
+  </script>
+</body>
+</html>

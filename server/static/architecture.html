@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusHTTP — Architecture</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .arch-page { max-width: 1100px; margin: 0 auto; padding: 5rem 2rem 4rem; }
+
+    .page-title {
+      font-family: var(--sans);
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: .5rem;
+    }
+    .page-sub {
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: .875rem;
+      margin-bottom: 3rem;
+    }
+
+    /* ── Flow diagram ── */
+    .flow-diagram {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 2.5rem;
+      margin-bottom: 3rem;
+      overflow-x: auto;
+    }
+
+    .flow {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      min-width: 700px;
+      justify-content: center;
+    }
+    .flow-node {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.25rem;
+      text-align: center;
+      min-width: 110px;
+    }
+    .flow-node .node-icon { font-size: 1.5rem; display: block; margin-bottom: .4rem; }
+    .flow-node .node-name {
+      font-family: var(--mono);
+      font-size: .72rem;
+      color: var(--accent);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+    .flow-node .node-desc {
+      font-family: var(--mono);
+      font-size: .65rem;
+      color: var(--text-muted);
+      margin-top: .2rem;
+    }
+    .flow-arrow {
+      color: var(--accent-dim);
+      font-size: 1.2rem;
+      padding: 0 .5rem;
+      flex-shrink: 0;
+    }
+
+    /* ── Module cards ── */
+    .module-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 3rem;
+    }
+
+    .module-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .module-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 15px 35px rgba(0,0,0,.3), 0 0 30px rgba(99,102,241,.1);
+    }
+
+    .module-head {
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .module-icon {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .bg-accent  { background: rgba(99,102,241,.2); }
+    .bg-cyan    { background: rgba(34,211,238,.2); }
+    .bg-green   { background: rgba(52,211,153,.2); }
+    .bg-yellow  { background: rgba(251,191,36,.2); }
+    .bg-red     { background: rgba(248,113,113,.2); }
+    .bg-pink    { background: rgba(244,114,182,.2); }
+
+    .module-name {
+      font-family: var(--sans);
+      font-weight: 700;
+      color: var(--text-primary);
+      font-size: .95rem;
+    }
+    .module-file {
+      font-family: var(--mono);
+      font-size: .72rem;
+      color: var(--text-muted);
+      margin-top: .1rem;
+    }
+
+    .module-body { padding: 1.25rem 1.5rem; }
+    .module-desc {
+      font-size: .875rem;
+      color: var(--text-muted);
+      line-height: 1.7;
+      margin-bottom: 1rem;
+    }
+
+    .concept-list { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .concept-pill {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: .2rem .6rem;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: .68rem;
+    }
+
+    /* ── CN concepts section ── */
+    .cn-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 2rem;
+      margin-bottom: 3rem;
+    }
+    .cn-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+    .cn-item {
+      background: var(--bg);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      border-left: 3px solid var(--accent);
+    }
+    .cn-item.cyan   { border-left-color: var(--cyan); }
+    .cn-item.green  { border-left-color: var(--green); }
+    .cn-item.yellow { border-left-color: var(--yellow); }
+    .cn-item.red    { border-left-color: var(--red); }
+    .cn-item.pink   { border-left-color: var(--pink); }
+
+    .cn-term {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--text-primary);
+      font-size: .85rem;
+      margin-bottom: .4rem;
+    }
+    .cn-explanation {
+      font-size: .82rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* ── Q&A viva section ── */
+    .viva-section { margin-bottom: 3rem; }
+    .viva-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: .75rem;
+      overflow: hidden;
+    }
+    .viva-q {
+      padding: 1rem 1.5rem;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: .85rem;
+      color: var(--text-primary);
+      transition: background .2s;
+    }
+    .viva-q:hover { background: rgba(255,255,255,.03); }
+    .viva-q::after { content: '▸'; color: var(--accent); font-size: .7rem; transition: transform .2s; }
+    .viva-item.open .viva-q::after { transform: rotate(90deg); }
+    .viva-a {
+      display: none;
+      padding: 1rem 1.5rem 1.5rem;
+      font-size: .85rem;
+      color: var(--text-muted);
+      line-height: 1.8;
+      border-top: 1px solid var(--border);
+      background: rgba(99,102,241,.03);
+    }
+    .viva-a code {
+      background: var(--bg);
+      padding: .1rem .4rem;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: .8rem;
+      color: var(--cyan);
+    }
+    .viva-item.open .viva-a { display: block; }
+  </style>
+</head>
+<body>
+
+  <nav class="nav">
+    <a href="/" class="nav-logo">Nexus<span>HTTP</span></a>
+    <div class="nav-links">
+      <a href="/dashboard.html">Dashboard</a>
+      <a href="/architecture.html" style="color:var(--accent)">Architecture</a>
+      <a href="/logs.html">Logs</a>
+    </div>
+    <a href="/dashboard.html" class="nav-cta">Live Stats →</a>
+  </nav>
+
+  <div class="arch-page">
+    <div class="page-title">System Architecture</div>
+    <p class="page-sub">// request lifecycle · module breakdown · CN concepts · viva Q&A</p>
+
+    <!-- ── Request lifecycle flow ── -->
+    <div class="flow-diagram">
+      <h3 style="font-family:var(--sans);font-weight:700;color:var(--text-primary);margin-bottom:2rem;font-size:1.1rem">Request Lifecycle</h3>
+      <div class="flow">
+        <div class="flow-node">
+          <span class="node-icon">🌐</span>
+          <div class="node-name">TCP Client</div>
+          <div class="node-desc">connect()</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node" style="border-color:rgba(99,102,241,.4)">
+          <span class="node-icon">🔌</span>
+          <div class="node-name">Socket</div>
+          <div class="node-desc">accept()</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node" style="border-color:rgba(34,211,238,.4)">
+          <span class="node-icon">🧵</span>
+          <div class="node-name">Thread Pool</div>
+          <div class="node-desc">queue.put()</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node" style="border-color:rgba(251,191,36,.4)">
+          <span class="node-icon">🔍</span>
+          <div class="node-name">Parser</div>
+          <div class="node-desc">parse()</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node" style="border-color:rgba(52,211,153,.4)">
+          <span class="node-icon">⚡</span>
+          <div class="node-name">Cache</div>
+          <div class="node-desc">get() / put()</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node" style="border-color:rgba(244,114,182,.4)">
+          <span class="node-icon">🏗</span>
+          <div class="node-name">Builder</div>
+          <div class="node-desc">build()</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">
+          <span class="node-icon">📤</span>
+          <div class="node-name">Response</div>
+          <div class="node-desc">sendall()</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Module breakdown ── -->
+    <h2 style="font-family:var(--sans);font-weight:800;color:var(--text-primary);margin-bottom:1.5rem;font-size:1.5rem">Module Breakdown</h2>
+    <div class="module-grid">
+
+      <div class="module-card">
+        <div class="module-head">
+          <div class="module-icon bg-accent">🔌</div>
+          <div>
+            <div class="module-name">TCP Socket Server</div>
+            <div class="module-file">server/server.py</div>
+          </div>
+        </div>
+        <div class="module-body">
+          <p class="module-desc">Creates a raw POSIX TCP socket, binds it to a port, and enters an accept loop using <code>select()</code> for graceful shutdown. Sets <code>SO_REUSEADDR</code> to allow immediate rebinding after restart.</p>
+          <div class="concept-list">
+            <span class="concept-pill">TCP</span>
+            <span class="concept-pill">socket()</span>
+            <span class="concept-pill">bind()</span>
+            <span class="concept-pill">listen()</span>
+            <span class="concept-pill">accept()</span>
+            <span class="concept-pill">SO_REUSEADDR</span>
+            <span class="concept-pill">select()</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="module-card">
+        <div class="module-head">
+          <div class="module-icon bg-cyan">🧵</div>
+          <div>
+            <div class="module-name">Thread Pool</div>
+            <div class="module-file">server/thread_pool.py</div>
+          </div>
+        </div>
+        <div class="module-body">
+          <p class="module-desc">Pre-spawns N daemon worker threads sharing a bounded <code>queue.Queue</code>. New connections are pushed as tasks; workers pop and handle them. Full queue = automatic backpressure.</p>
+          <div class="concept-list">
+            <span class="concept-pill">threading</span>
+            <span class="concept-pill">queue.Queue</span>
+            <span class="concept-pill">daemon threads</span>
+            <span class="concept-pill">producer-consumer</span>
+            <span class="concept-pill">backpressure</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="module-card">
+        <div class="module-head">
+          <div class="module-icon bg-yellow">🔍</div>
+          <div>
+            <div class="module-name">HTTP Request Parser</div>
+            <div class="module-file">server/request_parser.py</div>
+          </div>
+        </div>
+        <div class="module-body">
+          <p class="module-desc">Reads raw bytes from the socket until <code>\r\n\r\n</code>, then splits the request line, headers, and body manually per RFC 7230. Includes path traversal prevention.</p>
+          <div class="concept-list">
+            <span class="concept-pill">RFC 7230</span>
+            <span class="concept-pill">CRLF</span>
+            <span class="concept-pill">request-line</span>
+            <span class="concept-pill">header parsing</span>
+            <span class="concept-pill">path traversal</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="module-card">
+        <div class="module-head">
+          <div class="module-icon bg-pink">🏗</div>
+          <div>
+            <div class="module-name">Response Builder</div>
+            <div class="module-file">server/response_builder.py</div>
+          </div>
+        </div>
+        <div class="module-body">
+          <p class="module-desc">Constructs raw HTTP response bytes manually: status line → header fields → CRLFCRLF → body. Handles gzip compression via content-encoding negotiation.</p>
+          <div class="concept-list">
+            <span class="concept-pill">status-line</span>
+            <span class="concept-pill">Content-Type</span>
+            <span class="concept-pill">Content-Length</span>
+            <span class="concept-pill">gzip</span>
+            <span class="concept-pill">Accept-Encoding</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="module-card">
+        <div class="module-head">
+          <div class="module-icon bg-green">⚡</div>
+          <div>
+            <div class="module-name">LRU Cache</div>
+            <div class="module-file">server/cache.py</div>
+          </div>
+        </div>
+        <div class="module-body">
+          <p class="module-desc">Thread-safe Least-Recently-Used cache backed by <code>OrderedDict</code>. Items are evicted when item count or byte budget is exceeded. Each entry has a TTL.</p>
+          <div class="concept-list">
+            <span class="concept-pill">LRU</span>
+            <span class="concept-pill">OrderedDict</span>
+            <span class="concept-pill">TTL</span>
+            <span class="concept-pill">cache hit/miss</span>
+            <span class="concept-pill">eviction</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="module-card">
+        <div class="module-head">
+          <div class="module-icon bg-red">📊</div>
+          <div>
+            <div class="module-name">Metrics Engine</div>
+            <div class="module-file">server/metrics.py</div>
+          </div>
+        </div>
+        <div class="module-body">
+          <p class="module-desc">Thread-safe counters for total requests, bytes, errors, and active connections. Rolling deques provide req/sec and p99 latency without a separate cleanup thread.</p>
+          <div class="concept-list">
+            <span class="concept-pill">rolling window</span>
+            <span class="concept-pill">p99 latency</span>
+            <span class="concept-pill">deque</span>
+            <span class="concept-pill">thread-safe</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── CN Concepts ── -->
+    <div class="cn-section">
+      <h2 style="font-family:var(--sans);font-weight:800;color:var(--text-primary);font-size:1.4rem">Computer Networks Concepts</h2>
+      <p style="color:var(--text-muted);font-size:.875rem;margin-top:.5rem">Every concept implemented in this project and where to find it in the code</p>
+
+      <div class="cn-grid">
+        <div class="cn-item">
+          <div class="cn-term">TCP 3-Way Handshake</div>
+          <p class="cn-explanation">Client SYN → Server SYN-ACK → Client ACK. Managed transparently by the OS when <code>accept()</code> returns a connected socket.</p>
+        </div>
+        <div class="cn-item cyan">
+          <div class="cn-term">HTTP/1.1 Keep-Alive</div>
+          <p class="cn-explanation">Persistent connections reuse the TCP socket for multiple requests. Controlled by the <code>Connection</code> header; defaults to alive in HTTP/1.1.</p>
+        </div>
+        <div class="cn-item green">
+          <div class="cn-term">LRU Caching</div>
+          <p class="cn-explanation">Hot files are stored in RAM; subsequent requests are served without disk I/O. Hit ratio measures effectiveness. Analogous to CDN/proxy caching.</p>
+        </div>
+        <div class="cn-item yellow">
+          <div class="cn-term">Content Negotiation</div>
+          <p class="cn-explanation">Client sends <code>Accept-Encoding: gzip</code>; server compresses the body if eligible and responds with <code>Content-Encoding: gzip</code>.</p>
+        </div>
+        <div class="cn-item red">
+          <div class="cn-term">Concurrency (Thread Pool)</div>
+          <p class="cn-explanation">Multiple clients handled simultaneously. The OS schedules threads; blocking I/O on one thread doesn't starve others. Backpressure via bounded queue.</p>
+        </div>
+        <div class="cn-item pink">
+          <div class="cn-term">Path Traversal Attack</div>
+          <p class="cn-explanation">Attacker sends <code>GET /../etc/passwd</code>. Prevented by normalizing the path with <code>os.path.normpath()</code> and checking it starts with the static root.</p>
+        </div>
+        <div class="cn-item">
+          <div class="cn-term">MIME Types</div>
+          <p class="cn-explanation">File extension → Content-Type mapping. Tells the browser how to interpret the response body (HTML, CSS, image, etc.).</p>
+        </div>
+        <div class="cn-item cyan">
+          <div class="cn-term">SO_REUSEADDR</div>
+          <p class="cn-explanation">Socket option that allows rebinding immediately after a crash, bypassing the TCP TIME_WAIT state that would otherwise block for 60 seconds.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Viva Q&A ── -->
+    <h2 style="font-family:var(--sans);font-weight:800;color:var(--text-primary);margin-bottom:1.5rem;font-size:1.4rem" class="viva-section">Viva Questions & Answers</h2>
+    <div class="viva-section">
+
+      <div class="viva-item">
+        <div class="viva-q" onclick="toggle(this)">What is the difference between TCP and UDP? Why did you choose TCP?</div>
+        <div class="viva-a">
+          TCP (Transmission Control Protocol) provides <strong>reliable, ordered, connection-oriented</strong> delivery with flow control and error correction via ACK/retransmission. UDP is connectionless, faster, but unreliable. HTTP requires reliability — a web page must arrive complete and in order — so TCP is the only correct choice. Our server uses <code>socket.SOCK_STREAM</code> which selects TCP.
+        </div>
+      </div>
+
+      <div class="viva-item">
+        <div class="viva-q" onclick="toggle(this)">What happens during TCP connection setup (3-way handshake)?</div>
+        <div class="viva-a">
+          1. <strong>SYN</strong>: Client sends a segment with SYN flag and its Initial Sequence Number (ISN).<br>
+          2. <strong>SYN-ACK</strong>: Server acknowledges (ACK = client ISN + 1) and sends its own ISN.<br>
+          3. <strong>ACK</strong>: Client acknowledges (ACK = server ISN + 1). Connection is now ESTABLISHED.<br>
+          Our <code>server.py</code> calls <code>sock.accept()</code> which blocks until the OS completes this handshake and delivers a ready-to-use socket.
+        </div>
+      </div>
+
+      <div class="viva-item">
+        <div class="viva-q" onclick="toggle(this)">How does your LRU cache work? What is its time complexity?</div>
+        <div class="viva-a">
+          We back the cache with Python's <code>collections.OrderedDict</code> which preserves insertion order. On a <strong>cache hit</strong>, we call <code>move_to_end(key)</code> to mark it most-recently-used. On eviction, we call <code>popitem(last=False)</code> to remove the least-recently-used (head) item. Both operations are <strong>O(1)</strong> — making get, put, and evict all constant time regardless of cache size.
+        </div>
+      </div>
+
+      <div class="viva-item">
+        <div class="viva-q" onclick="toggle(this)">How do you prevent path traversal attacks?</div>
+        <div class="viva-a">
+          An attacker might send <code>GET /../../../etc/passwd HTTP/1.1</code> hoping to read files outside the web root. We defend with two steps in <code>request_parser.py</code>:<br>
+          1. <code>urllib.parse.unquote()</code> to decode percent-encoded characters (e.g. <code>%2F</code> → <code>/</code>).<br>
+          2. <code>os.path.normpath()</code> which collapses <code>..</code> components.<br>
+          Then in <code>router.py</code> we verify the resolved path starts with the static root directory. If not, we return 403 Forbidden.
+        </div>
+      </div>
+
+      <div class="viva-item">
+        <div class="viva-q" onclick="toggle(this)">What is HTTP Keep-Alive and why is it important?</div>
+        <div class="viva-a">
+          HTTP/1.0 closed the TCP connection after every response. HTTP/1.1 introduced <strong>persistent connections</strong>: the same TCP socket is reused for multiple request/response cycles. This eliminates repeated 3-way handshakes and TCP slow-start ramp-ups. In our server, the worker thread loops (<code>while self._running</code>) parsing and responding until the client sends <code>Connection: close</code> or the socket times out.
+        </div>
+      </div>
+
+      <div class="viva-item">
+        <div class="viva-q" onclick="toggle(this)">What does SO_REUSEADDR do and why is it necessary?</div>
+        <div class="viva-a">
+          After a server crashes or is killed, the OS keeps the port in <strong>TIME_WAIT</strong> state for ~60 seconds (twice the MSL — Maximum Segment Lifetime) to ensure stale packets don't corrupt a new connection. Without <code>SO_REUSEADDR</code>, restarting the server immediately gives "address already in use". Setting this socket option tells the OS to allow rebinding even during TIME_WAIT, making rapid restart cycles possible during development.
+        </div>
+      </div>
+
+      <div class="viva-item">
+        <div class="viva-q" onclick="toggle(this)">How does your thread pool handle server overload?</div>
+        <div class="viva-a">
+          The task queue has a configurable maximum size (<code>QUEUE_MAX_SIZE</code>). <code>queue.put_nowait()</code> raises <code>queue.Full</code> immediately if the queue is full — no blocking. The main accept loop catches this and sends a <code>503 Service Unavailable</code> response before closing the connection. This is <strong>backpressure</strong>: refusing work rather than letting latency spiral unboundedly.
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    function toggle(el) {
+      el.parentElement.classList.toggle('open');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusHTTP — Live Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .page-wrap {
+      padding-top: 70px;
+      min-height: 100vh;
+    }
+
+    /* ── Page header ── */
+    .dash-header {
+      padding: 2rem 2rem 1rem;
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .dash-title {
+      font-family: var(--sans);
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+    .dash-title span { color: var(--accent); }
+
+    .live-indicator {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-family: var(--mono);
+      font-size: .8rem;
+      color: var(--green);
+    }
+    .live-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: livePulse 1.5s ease-in-out infinite;
+    }
+    @keyframes livePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(52,211,153,.4); }
+      50%       { box-shadow: 0 0 0 6px rgba(52,211,153,0); }
+    }
+
+    /* ── Dashboard grid ── */
+    .dash-grid {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 2rem 3rem;
+      display: grid;
+      gap: 1.25rem;
+      grid-template-columns: repeat(12, 1fr);
+    }
+
+    /* Metric tile spans */
+    .span-3 { grid-column: span 3; }
+    .span-4 { grid-column: span 4; }
+    .span-6 { grid-column: span 6; }
+    .span-8 { grid-column: span 8; }
+    .span-12 { grid-column: span 12; }
+
+    @media (max-width: 1100px) {
+      .span-3 { grid-column: span 6; }
+      .span-4 { grid-column: span 6; }
+      .span-6 { grid-column: span 12; }
+      .span-8 { grid-column: span 12; }
+    }
+    @media (max-width: 600px) {
+      .span-3, .span-4, .span-6, .span-8, .span-12 {
+        grid-column: span 12;
+      }
+    }
+
+    /* ── KPI tiles ── */
+    .kpi-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+      transition: border-color .3s;
+    }
+    .kpi-tile:hover { border-color: var(--border-hover); }
+    .kpi-tile::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+    }
+    .kpi-accent::after  { background: var(--accent); }
+    .kpi-cyan::after    { background: var(--cyan); }
+    .kpi-green::after   { background: var(--green); }
+    .kpi-yellow::after  { background: var(--yellow); }
+    .kpi-red::after     { background: var(--red); }
+    .kpi-pink::after    { background: var(--pink); }
+
+    .kpi-icon { font-size: 1.4rem; margin-bottom: .5rem; }
+    .kpi-label {
+      font-family: var(--mono);
+      font-size: .7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      margin-bottom: .3rem;
+    }
+    .kpi-value {
+      font-family: var(--sans);
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1;
+    }
+    .kpi-delta {
+      font-family: var(--mono);
+      font-size: .75rem;
+      color: var(--text-muted);
+      margin-top: .3rem;
+    }
+
+    /* ── Chart panels ── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-title {
+      font-family: var(--sans);
+      font-weight: 700;
+      color: var(--text-primary);
+      font-size: .95rem;
+    }
+    .panel-body { padding: 1.25rem; }
+
+    canvas {
+      width: 100% !important;
+      display: block;
+    }
+
+    /* ── Cache donut ── */
+    .cache-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .75rem;
+      margin-top: 1rem;
+    }
+    .cache-stat-row {
+      background: var(--bg);
+      border-radius: var(--radius-sm);
+      padding: .75rem 1rem;
+    }
+    .cache-stat-val {
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 1.4rem;
+      color: var(--text-primary);
+    }
+    .cache-stat-lbl {
+      font-family: var(--mono);
+      font-size: .7rem;
+      color: var(--text-muted);
+    }
+
+    /* ── Request feed ── */
+    .req-feed {
+      max-height: 340px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent-dim) transparent;
+    }
+    .req-row {
+      display: grid;
+      grid-template-columns: 70px 50px 1fr 50px 70px 80px;
+      gap: .5rem;
+      padding: .45rem .75rem;
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      font-size: .75rem;
+      align-items: center;
+      transition: background .15s;
+    }
+    .req-row:hover { background: rgba(255,255,255,.03); }
+    .req-row.hit  { border-left: 2px solid var(--green); }
+    .req-row.miss { border-left: 2px solid transparent; }
+    .req-row + .req-row { margin-top: 2px; }
+
+    .method-get     { color: var(--green); }
+    .method-post    { color: var(--yellow); }
+    .method-head    { color: var(--cyan); }
+
+    /* ── Thread pool visualizer ── */
+    .thread-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 4px;
+      margin-top: .75rem;
+    }
+    .thread-cell {
+      aspect-ratio: 1;
+      border-radius: 3px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      transition: background .3s;
+    }
+    .thread-cell.busy {
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 8px rgba(99,102,241,.5);
+    }
+
+    /* ── Status breakdown ── */
+    .status-rows { display: flex; flex-direction: column; gap: .5rem; margin-top: .5rem; }
+    .status-row  { display: flex; align-items: center; gap: .75rem; }
+    .status-code { font-family: var(--mono); font-size: .8rem; min-width: 35px; font-weight: 700; }
+    .status-bar-wrap { flex: 1; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+    .status-fill { height: 100%; border-radius: 3px; transition: width .5s ease; }
+    .s-200 { background: var(--green); }
+    .s-3xx { background: var(--cyan); }
+    .s-4xx { background: var(--yellow); }
+    .s-5xx { background: var(--red); }
+    .status-count { font-family: var(--mono); font-size: .75rem; color: var(--text-muted); min-width: 40px; text-align: right; }
+
+    /* ── Uptime card ── */
+    .uptime-display {
+      font-family: var(--mono);
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: .1em;
+    }
+
+    /* ── Cache button ── */
+    .clear-btn {
+      background: none;
+      border: 1px solid rgba(248,113,113,.3);
+      color: var(--red);
+      padding: .3rem .8rem;
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      font-size: .75rem;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .clear-btn:hover { background: rgba(248,113,113,.1); }
+  </style>
+</head>
+<body>
+
+  <nav class="nav">
+    <a href="/" class="nav-logo">Nexus<span>HTTP</span></a>
+    <div class="nav-links">
+      <a href="/dashboard.html" style="color:var(--accent)">Dashboard</a>
+      <a href="/architecture.html">Architecture</a>
+      <a href="/logs.html">Logs</a>
+    </div>
+    <div class="live-indicator">
+      <div class="live-dot"></div>
+      LIVE
+    </div>
+  </nav>
+
+  <div class="page-wrap">
+    <!-- ── Header ── -->
+    <div class="dash-header">
+      <h1 class="dash-title">Server <span>Dashboard</span></h1>
+      <div class="flex-center gap-md">
+        <span class="badge badge-green">● Online</span>
+        <span class="mono text-muted" style="font-size:.8rem" id="last-update">Updating…</span>
+      </div>
+    </div>
+
+    <!-- ── Dashboard grid ── -->
+    <div class="dash-grid">
+
+      <!-- KPI: Total Requests -->
+      <div class="kpi-tile kpi-accent span-3">
+        <div class="kpi-icon">📥</div>
+        <div class="kpi-label">Total Requests</div>
+        <div class="kpi-value" id="k-total">0</div>
+        <div class="kpi-delta" id="k-rps">— req/s</div>
+      </div>
+
+      <!-- KPI: Active Connections -->
+      <div class="kpi-tile kpi-cyan span-3">
+        <div class="kpi-icon">🔌</div>
+        <div class="kpi-label">Active Connections</div>
+        <div class="kpi-value" id="k-active">0</div>
+        <div class="kpi-delta" id="k-threads">— workers busy</div>
+      </div>
+
+      <!-- KPI: Cache Hit Ratio -->
+      <div class="kpi-tile kpi-green span-3">
+        <div class="kpi-icon">⚡</div>
+        <div class="kpi-label">Cache Hit Ratio</div>
+        <div class="kpi-value" id="k-hitratio">0%</div>
+        <div class="kpi-delta" id="k-hitcount">— hits</div>
+      </div>
+
+      <!-- KPI: Avg Latency -->
+      <div class="kpi-tile kpi-yellow span-3">
+        <div class="kpi-icon">⏱</div>
+        <div class="kpi-label">Avg Response Time</div>
+        <div class="kpi-value" id="k-latency">0ms</div>
+        <div class="kpi-delta" id="k-p99">p99: —</div>
+      </div>
+
+      <!-- KPI: Bytes Sent -->
+      <div class="kpi-tile kpi-pink span-3">
+        <div class="kpi-icon">📤</div>
+        <div class="kpi-label">Data Transferred</div>
+        <div class="kpi-value" id="k-bytes">0 MB</div>
+        <div class="kpi-delta">total outbound</div>
+      </div>
+
+      <!-- KPI: Errors -->
+      <div class="kpi-tile kpi-red span-3">
+        <div class="kpi-icon">⚠️</div>
+        <div class="kpi-label">Total Errors</div>
+        <div class="kpi-value" id="k-errors">0</div>
+        <div class="kpi-delta">4xx + 5xx responses</div>
+      </div>
+
+      <!-- KPI: Uptime -->
+      <div class="kpi-tile kpi-accent span-3">
+        <div class="kpi-icon">🕐</div>
+        <div class="kpi-label">Uptime</div>
+        <div class="kpi-value uptime-display" id="k-uptime">00:00:00</div>
+        <div class="kpi-delta">continuous</div>
+      </div>
+
+      <!-- KPI: Cache Items -->
+      <div class="kpi-tile kpi-cyan span-3">
+        <div class="kpi-icon">💾</div>
+        <div class="kpi-label">Cache Items</div>
+        <div class="kpi-value" id="k-cacheitems">0</div>
+        <div class="kpi-delta" id="k-cachemb">of 256 max</div>
+      </div>
+
+      <!-- ── Request rate chart ── -->
+      <div class="panel span-8">
+        <div class="panel-header">
+          <div class="panel-title">Request Rate (req/s)</div>
+          <span class="badge badge-accent mono" style="font-size:.7rem">60s rolling</span>
+        </div>
+        <div class="panel-body">
+          <canvas id="chart-rps" height="120"></canvas>
+        </div>
+      </div>
+
+      <!-- ── Status breakdown ── -->
+      <div class="panel span-4">
+        <div class="panel-header">
+          <div class="panel-title">Status Codes</div>
+        </div>
+        <div class="panel-body">
+          <div class="status-rows" id="status-rows"></div>
+        </div>
+      </div>
+
+      <!-- ── Latency chart ── -->
+      <div class="panel span-6">
+        <div class="panel-header">
+          <div class="panel-title">Response Time (ms)</div>
+          <span class="badge badge-yellow mono" style="font-size:.7rem">avg + p99</span>
+        </div>
+        <div class="panel-body">
+          <canvas id="chart-lat" height="120"></canvas>
+        </div>
+      </div>
+
+      <!-- ── Cache donut ── -->
+      <div class="panel span-6">
+        <div class="panel-header">
+          <div class="panel-title">Cache Performance</div>
+          <button class="clear-btn" onclick="clearCache()">Clear Cache</button>
+        </div>
+        <div class="panel-body">
+          <canvas id="chart-cache" height="120"></canvas>
+          <div class="cache-stats" id="cache-stats"></div>
+        </div>
+      </div>
+
+      <!-- ── Thread pool ── -->
+      <div class="panel span-4">
+        <div class="panel-header">
+          <div class="panel-title">Thread Pool</div>
+          <span class="text-muted mono" style="font-size:.75rem" id="thread-summary">0 / 50</span>
+        </div>
+        <div class="panel-body">
+          <div class="thread-grid" id="thread-grid"></div>
+          <div style="margin-top:.75rem;font-family:var(--mono);font-size:.75rem;color:var(--text-muted)">
+            <span style="color:var(--accent)">■</span> Busy &nbsp;
+            <span style="color:var(--border)">■</span> Idle
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Live request feed ── -->
+      <div class="panel span-12">
+        <div class="panel-header">
+          <div class="panel-title">Live Request Feed</div>
+          <div class="flex-center gap-sm">
+            <span class="text-muted mono" style="font-size:.72rem">METHOD &nbsp;·&nbsp; STATUS &nbsp;·&nbsp; PATH &nbsp;·&nbsp; TIME &nbsp;·&nbsp; SIZE &nbsp;·&nbsp; IP</span>
+          </div>
+        </div>
+        <div class="panel-body" style="padding:0">
+          <div class="req-feed" id="req-feed">
+            <div style="padding:2rem;text-align:center;color:var(--text-muted);font-family:var(--mono);font-size:.8rem">
+              Waiting for requests…
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /.dash-grid -->
+  </div><!-- /.page-wrap -->
+
+  <script>
+    // ═══════════════════════════════════════════════════
+    // Tiny chart library using Canvas 2D API
+    // (No external dependencies — pure JavaScript)
+    // ═══════════════════════════════════════════════════
+
+    const ACCENT = '#6366f1';
+    const CYAN   = '#22d3ee';
+    const GREEN  = '#34d399';
+    const YELLOW = '#fbbf24';
+    const RED    = '#f87171';
+    const MUTED  = '#5a5a8a';
+    const BG     = '#07070f';
+    const SURF   = '#0e0e1c';
+
+    // ── Sparkline chart ───────────────────────────────
+    class SparkLine {
+      constructor(canvasId, color, maxPoints = 60) {
+        this.canvas = document.getElementById(canvasId);
+        this.ctx    = this.canvas.getContext('2d');
+        this.color  = color;
+        this.data   = Array(maxPoints).fill(0);
+        this.max    = maxPoints;
+        this._resize();
+        window.addEventListener('resize', () => this._resize());
+      }
+
+      _resize() {
+        const rect = this.canvas.parentElement.getBoundingClientRect();
+        this.canvas.width  = rect.width  || 400;
+        this.canvas.height = this.canvas.height || 120;
+        this.draw();
+      }
+
+      push(val) {
+        this.data.push(val);
+        if (this.data.length > this.max) this.data.shift();
+        this.draw();
+      }
+
+      draw() {
+        const { canvas, ctx, data, color } = this;
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const max = Math.max(...data, 1);
+        const step = W / (data.length - 1);
+
+        // Grid lines
+        ctx.strokeStyle = 'rgba(255,255,255,.04)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          const y = (i / 4) * H;
+          ctx.beginPath();
+          ctx.moveTo(0, y); ctx.lineTo(W, y);
+          ctx.stroke();
+        }
+
+        // Gradient fill
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, color + '40');
+        grad.addColorStop(1, color + '00');
+
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        data.forEach((v, i) => {
+          const x = i * step;
+          const y = H - (v / max) * H * .9 - H * .05;
+          i === 0 ? ctx.lineTo(x, y) : ctx.lineTo(x, y);
+        });
+        ctx.lineTo((data.length - 1) * step, H);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Line
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        data.forEach((v, i) => {
+          const x = i * step;
+          const y = H - (v / max) * H * .9 - H * .05;
+          i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Last value dot
+        const last = data[data.length - 1];
+        const lx = (data.length - 1) * step;
+        const ly = H - (last / max) * H * .9 - H * .05;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 4, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(lx, ly, 7, 0, Math.PI * 2);
+        ctx.fillStyle = color + '40';
+        ctx.fill();
+
+        // Y-axis label (max value)
+        ctx.fillStyle = MUTED;
+        ctx.font = '10px Space Mono, monospace';
+        ctx.fillText(max.toFixed(1), 4, 14);
+      }
+    }
+
+    // ── Dual-line chart (avg + p99) ───────────────────
+    class DualLine {
+      constructor(canvasId, color1, color2, label1, label2, maxPoints = 60) {
+        this.canvas = document.getElementById(canvasId);
+        this.ctx    = this.canvas.getContext('2d');
+        this.color1 = color1; this.color2 = color2;
+        this.label1 = label1; this.label2 = label2;
+        this.data1  = Array(maxPoints).fill(0);
+        this.data2  = Array(maxPoints).fill(0);
+        this.max    = maxPoints;
+        this._resize();
+        window.addEventListener('resize', () => this._resize());
+      }
+
+      _resize() {
+        const rect = this.canvas.parentElement.getBoundingClientRect();
+        this.canvas.width  = rect.width  || 400;
+        this.canvas.height = this.canvas.height || 120;
+        this.draw();
+      }
+
+      push(v1, v2) {
+        this.data1.push(v1); if (this.data1.length > this.max) this.data1.shift();
+        this.data2.push(v2); if (this.data2.length > this.max) this.data2.shift();
+        this.draw();
+      }
+
+      _drawLine(ctx, data, color, W, H, maxVal) {
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        const step = W / (data.length - 1);
+        data.forEach((v, i) => {
+          const x = i * step;
+          const y = H - (v / maxVal) * H * .85 - H * .05;
+          i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      draw() {
+        const { canvas, ctx, data1, data2 } = this;
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        const maxVal = Math.max(...data1, ...data2, 1);
+
+        ctx.strokeStyle = 'rgba(255,255,255,.04)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(0, (i/4)*H); ctx.lineTo(W, (i/4)*H);
+          ctx.stroke();
+        }
+
+        this._drawLine(ctx, data1, this.color1, W, H, maxVal);
+        this._drawLine(ctx, data2, this.color2, W, H, maxVal);
+
+        // Legend
+        ctx.font = '10px Space Mono, monospace';
+        ctx.fillStyle = this.color1;
+        ctx.fillRect(8, H - 18, 10, 2);
+        ctx.fillText(this.label1, 22, H - 12);
+        ctx.fillStyle = this.color2;
+        ctx.fillRect(80, H - 18, 10, 2);
+        ctx.fillText(this.label2, 94, H - 12);
+      }
+    }
+
+    // ── Donut chart ───────────────────────────────────
+    class Donut {
+      constructor(canvasId, colors) {
+        this.canvas = document.getElementById(canvasId);
+        this.ctx    = this.canvas.getContext('2d');
+        this.colors = colors;
+        this.slices = [];
+        this._resize();
+        window.addEventListener('resize', () => this._resize());
+      }
+      _resize() {
+        const rect = this.canvas.parentElement.getBoundingClientRect();
+        const size = Math.min(rect.width || 200, 200);
+        this.canvas.width = this.canvas.height = size;
+        this.draw();
+      }
+      setData(slices) { this.slices = slices; this.draw(); }
+      draw() {
+        const { canvas, ctx, slices, colors } = this;
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        if (!slices.length) return;
+
+        const total = slices.reduce((s, v) => s + v, 0) || 1;
+        const cx = W/2, cy = H/2, r = Math.min(cx, cy) - 10;
+        const inner = r * .6;
+        let angle = -Math.PI / 2;
+
+        slices.forEach((val, i) => {
+          const sweep = (val / total) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, r, angle, angle + sweep);
+          ctx.closePath();
+          ctx.fillStyle = colors[i % colors.length];
+          ctx.fill();
+          angle += sweep;
+        });
+
+        // Center hole
+        ctx.beginPath();
+        ctx.arc(cx, cy, inner, 0, Math.PI * 2);
+        ctx.fillStyle = SURF;
+        ctx.fill();
+
+        // Center text
+        const pct = slices[0] ? Math.round((slices[0]/total)*100) : 0;
+        ctx.fillStyle = '#f0f0ff';
+        ctx.font = `bold ${Math.round(r*.35)}px Syne, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pct + '%', cx, cy - 6);
+        ctx.font = `10px Space Mono, monospace`;
+        ctx.fillStyle = MUTED;
+        ctx.fillText('hit rate', cx, cy + 14);
+      }
+    }
+
+    // ═══════════════════════════════════════════════════
+    // Initialize charts
+    // ═══════════════════════════════════════════════════
+    const rpsChart    = new SparkLine('chart-rps', ACCENT);
+    const latChart    = new DualLine('chart-lat', YELLOW, RED, 'avg', 'p99');
+    const cacheDonut  = new Donut('chart-cache', [GREEN, '#1a1a2e']);
+
+    // Build 50 thread cells
+    const grid = document.getElementById('thread-grid');
+    for (let i = 0; i < 50; i++) {
+      const c = document.createElement('div');
+      c.className = 'thread-cell';
+      c.id = 'tc-' + i;
+      grid.appendChild(c);
+    }
+
+    // ═══════════════════════════════════════════════════
+    // Polling loop
+    // ═══════════════════════════════════════════════════
+    let prev = {};
+
+    async function poll() {
+      try {
+        const r = await fetch('/api/metrics');
+        const d = await r.json();
+        update(d);
+      } catch (e) {
+        document.getElementById('last-update').textContent = '⚠ Connection lost';
+      }
+    }
+
+    function fmt(n) { return n.toLocaleString(); }
+    function mb(bytes) { return (bytes / 1048576).toFixed(2) + ' MB'; }
+
+    function update(d) {
+      const c = d.cache || {};
+
+      // KPIs
+      document.getElementById('k-total').textContent   = fmt(d.total_requests);
+      document.getElementById('k-rps').textContent     = d.requests_per_sec.toFixed(2) + ' req/s';
+      document.getElementById('k-active').textContent  = d.active_connections;
+      document.getElementById('k-hitratio').textContent = (c.hit_ratio || 0) + '%';
+      document.getElementById('k-hitcount').textContent = fmt(c.hits || 0) + ' hits';
+      document.getElementById('k-latency').textContent  = d.avg_response_ms.toFixed(1) + 'ms';
+      document.getElementById('k-p99').textContent      = 'p99: ' + d.p99_response_ms.toFixed(1) + 'ms';
+      document.getElementById('k-bytes').textContent    = mb(d.bytes_sent);
+      document.getElementById('k-errors').textContent   = fmt(d.total_errors);
+      document.getElementById('k-uptime').textContent   = d.uptime;
+      document.getElementById('k-cacheitems').textContent = c.items || 0;
+      document.getElementById('k-cachemb').textContent  = `of ${c.max_items || 256} max`;
+
+      // Charts
+      rpsChart.push(d.requests_per_sec);
+      latChart.push(d.avg_response_ms, d.p99_response_ms);
+      cacheDonut.setData([c.hits || 0, c.misses || 0]);
+
+      // Cache stat boxes
+      const cacheStats = document.getElementById('cache-stats');
+      cacheStats.innerHTML = `
+        <div class="cache-stat-row">
+          <div class="cache-stat-val text-green">${fmt(c.hits||0)}</div>
+          <div class="cache-stat-lbl">Cache Hits</div>
+        </div>
+        <div class="cache-stat-row">
+          <div class="cache-stat-val text-yellow">${fmt(c.misses||0)}</div>
+          <div class="cache-stat-lbl">Cache Misses</div>
+        </div>
+        <div class="cache-stat-row">
+          <div class="cache-stat-val text-accent">${fmt(c.evictions||0)}</div>
+          <div class="cache-stat-lbl">Evictions</div>
+        </div>
+        <div class="cache-stat-row">
+          <div class="cache-stat-val text-cyan">${(c.bytes_used||0 / 1048576).toFixed(1)}MB</div>
+          <div class="cache-stat-lbl">Memory Used</div>
+        </div>
+      `;
+
+      // Status breakdown
+      const sc = d.status_counts || {};
+      const total = Object.values(sc).reduce((a,b) => a+b, 0) || 1;
+      const groups = {
+        '2xx': Object.entries(sc).filter(([k]) => k.startsWith('2')).reduce((a,[,v]) => a+v, 0),
+        '3xx': Object.entries(sc).filter(([k]) => k.startsWith('3')).reduce((a,[,v]) => a+v, 0),
+        '4xx': Object.entries(sc).filter(([k]) => k.startsWith('4')).reduce((a,[,v]) => a+v, 0),
+        '5xx': Object.entries(sc).filter(([k]) => k.startsWith('5')).reduce((a,[,v]) => a+v, 0),
+      };
+      const colorMap = {'2xx':'s-200','3xx':'s-3xx','4xx':'s-4xx','5xx':'s-5xx'};
+      document.getElementById('status-rows').innerHTML = Object.entries(groups).map(([g,count]) => `
+        <div class="status-row">
+          <span class="status-code s${g[0]}xx">${g}</span>
+          <div class="status-bar-wrap">
+            <div class="status-fill ${colorMap[g]}" style="width:${(count/total*100).toFixed(1)}%"></div>
+          </div>
+          <span class="status-count">${fmt(count)}</span>
+        </div>
+      `).join('');
+
+      // Thread pool (simulate from active_connections as proxy)
+      const busy = Math.min(d.active_connections, 50);
+      document.getElementById('thread-summary').textContent = `${busy} / 50`;
+      for (let i = 0; i < 50; i++) {
+        const el = document.getElementById('tc-' + i);
+        el.className = 'thread-cell' + (i < busy ? ' busy' : '');
+      }
+
+      // Request feed
+      const feed = document.getElementById('req-feed');
+      if (d.recent_requests && d.recent_requests.length) {
+        const rows = [...d.recent_requests].reverse().slice(0, 50).map(r => {
+          const mc = r.method === 'GET' ? 'method-get' : r.method === 'POST' ? 'method-post' : 'method-head';
+          const sc = r.status < 300 ? 's2xx' : r.status < 400 ? 's3xx' : r.status < 500 ? 's4xx' : 's5xx';
+          return `<div class="req-row ${r.cache_hit ? 'hit' : 'miss'}">
+            <span class="text-muted">${r.time}</span>
+            <span class="${mc}">${r.method}</span>
+            <span class="text-secondary" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.path}</span>
+            <span class="${sc}">${r.status}</span>
+            <span class="text-yellow">${r.ms}ms</span>
+            <span class="text-muted">${r.ip}</span>
+          </div>`;
+        }).join('');
+        feed.innerHTML = rows;
+      }
+
+      document.getElementById('last-update').textContent = 'Updated ' + new Date().toLocaleTimeString();
+      document.getElementById('k-threads').textContent = busy + ' workers busy';
+    }
+
+    async function clearCache() {
+      await fetch('/api/cache/clear');
+      poll();
+    }
+
+    // Start polling
+    poll();
+    setInterval(poll, 2000);
+
+    // Resize charts on load
+    window.dispatchEvent(new Event('resize'));
+  </script>
+</body>
+</html>

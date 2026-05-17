@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusHTTP — Live Logs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .logs-page {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 5rem 2rem 3rem;
+    }
+
+    .logs-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .page-title {
+      font-family: var(--sans);
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+    .page-title span { color: var(--accent); }
+
+    .controls {
+      display: flex;
+      gap: .75rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .control-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: .4rem 1rem;
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      font-size: .78rem;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .control-btn:hover, .control-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .control-btn.danger:hover { border-color: var(--red); color: var(--red); }
+    .control-btn.success:hover { border-color: var(--green); color: var(--green); }
+
+    .search-input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: .4rem 1rem;
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      font-size: .78rem;
+      outline: none;
+      width: 240px;
+      transition: border-color .2s;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-input::placeholder { color: var(--text-muted); }
+
+    /* ── Summary chips ── */
+    .summary-row {
+      display: flex;
+      gap: .75rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: .5rem 1rem;
+      font-family: var(--mono);
+      font-size: .75rem;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+    .chip-label { color: var(--text-muted); }
+    .chip-val   { color: var(--text-primary); font-weight: 700; }
+
+    /* ── Log terminal ── */
+    .log-terminal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .log-bar {
+      background: #0e0e1c;
+      padding: .75rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot-r { background: #ff5f56; }
+    .dot-y { background: #ffbd2e; }
+    .dot-g { background: #27c93f; }
+    .bar-title {
+      flex: 1;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: .78rem;
+      color: var(--text-muted);
+    }
+    .pause-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: .2rem .6rem;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: .7rem;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .pause-btn:hover, .pause-btn.paused { border-color: var(--yellow); color: var(--yellow); }
+
+    .log-body {
+      height: 520px;
+      overflow-y: auto;
+      padding: .75rem 0;
+      scroll-behavior: smooth;
+    }
+
+    /* ── Log entry ── */
+    .log-entry {
+      display: grid;
+      grid-template-columns: 140px 60px 55px 50px 1fr 60px 70px 90px;
+      gap: .5rem;
+      padding: .3rem 1.25rem;
+      font-family: var(--mono);
+      font-size: .75rem;
+      align-items: center;
+      border-left: 2px solid transparent;
+      transition: background .1s;
+    }
+    .log-entry:hover { background: rgba(255,255,255,.025); }
+
+    .log-entry.hit    { border-left-color: var(--green); }
+    .log-entry.s4xx   { border-left-color: var(--yellow); }
+    .log-entry.s5xx   { border-left-color: var(--red); }
+    .log-entry.new    {
+      animation: flashIn .4s ease both;
+    }
+    @keyframes flashIn {
+      from { background: rgba(99,102,241,.12); }
+      to   { background: transparent; }
+    }
+
+    .col-ts     { color: #3a3a5a; }
+    .col-method { font-weight: 700; }
+    .col-status { font-weight: 700; }
+    .col-path   { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .col-ms     { text-align: right; }
+    .col-bytes  { text-align: right; color: var(--text-muted); }
+    .col-ip     { color: var(--text-muted); }
+    .col-cache  { text-align: center; }
+    .cache-hit  { color: var(--green); }
+    .cache-miss { color: var(--text-muted); }
+
+    /* ── Table header ── */
+    .log-header {
+      display: grid;
+      grid-template-columns: 140px 60px 55px 50px 1fr 60px 70px 90px;
+      gap: .5rem;
+      padding: .4rem 1.25rem;
+      font-family: var(--mono);
+      font-size: .68rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--surface);
+      z-index: 1;
+    }
+
+    /* ── Empty state ── */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 200px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: .85rem;
+      gap: .75rem;
+    }
+    .empty-state .icon { font-size: 2.5rem; opacity: .4; }
+
+    /* ── Filter bar ── */
+    .filter-bar {
+      display: flex;
+      gap: .5rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+    .filter-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: .25rem .8rem;
+      font-family: var(--mono);
+      font-size: .72rem;
+      cursor: pointer;
+      transition: all .15s;
+      color: var(--text-muted);
+    }
+    .filter-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .filter-chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+    .filter-chip.on-red    { border-color: var(--red);    color: var(--red);    background: rgba(248,113,113,.1); }
+    .filter-chip.on-yellow { border-color: var(--yellow); color: var(--yellow); background: rgba(251,191,36,.1); }
+    .filter-chip.on-green  { border-color: var(--green);  color: var(--green);  background: rgba(52,211,153,.1); }
+
+    /* ── Stats mini chart ── */
+    .mini-charts {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    @media (max-width: 700px) { .mini-charts { grid-template-columns: 1fr; } }
+
+    .mini-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+    }
+    .mini-label {
+      font-family: var(--mono);
+      font-size: .7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: .5rem;
+    }
+    .mini-val {
+      font-family: var(--sans);
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="nav">
+    <a href="/" class="nav-logo">Nexus<span>HTTP</span></a>
+    <div class="nav-links">
+      <a href="/dashboard.html">Dashboard</a>
+      <a href="/architecture.html">Architecture</a>
+      <a href="/logs.html" style="color:var(--accent)">Logs</a>
+    </div>
+    <div style="display:flex;align-items:center;gap:.5rem;font-family:var(--mono);font-size:.8rem;color:var(--green)">
+      <div style="width:7px;height:7px;border-radius:50%;background:var(--green);animation:livePulse 1.5s infinite"></div>
+      STREAMING
+    </div>
+  </nav>
+
+  <div class="logs-page">
+
+    <!-- ── Header ── -->
+    <div class="logs-header">
+      <div>
+        <h1 class="page-title">Live <span>Logs</span></h1>
+        <p style="font-family:var(--mono);font-size:.78rem;color:var(--text-muted);margin-top:.25rem">
+          Real-time HTTP request log · auto-scrolling · polling every 2s
+        </p>
+      </div>
+      <div class="controls">
+        <input type="text" class="search-input" id="search-input" placeholder="Filter by path, IP, status…" oninput="applyFilter()">
+        <button class="control-btn" id="pause-btn" onclick="togglePause()">⏸ Pause</button>
+        <button class="control-btn success" onclick="scrollBottom()">↓ Latest</button>
+        <button class="control-btn danger" onclick="clearLocal()">✕ Clear</button>
+      </div>
+    </div>
+
+    <!-- ── Status filter chips ── -->
+    <div class="filter-bar">
+      <span style="font-family:var(--mono);font-size:.72rem;color:var(--text-muted);padding:.25rem 0">Filter:</span>
+      <button class="filter-chip on" id="f-all" onclick="setFilter('all')">All</button>
+      <button class="filter-chip" id="f-2xx" onclick="setFilter('2xx')">2xx ✓</button>
+      <button class="filter-chip" id="f-4xx" onclick="setFilter('4xx')">4xx ⚠</button>
+      <button class="filter-chip" id="f-5xx" onclick="setFilter('5xx')">5xx ✕</button>
+      <button class="filter-chip" id="f-hit" onclick="setFilter('hit')">Cache Hit ⚡</button>
+      <button class="filter-chip" id="f-miss" onclick="setFilter('miss')">Cache Miss</button>
+    </div>
+
+    <!-- ── Summary chips ── -->
+    <div class="summary-row">
+      <div class="chip"><span class="chip-label">Total&nbsp;</span><span class="chip-val" id="c-total">0</span></div>
+      <div class="chip"><span class="chip-label">2xx&nbsp;</span><span class="chip-val text-green" id="c-2xx">0</span></div>
+      <div class="chip"><span class="chip-label">4xx&nbsp;</span><span class="chip-val text-yellow" id="c-4xx">0</span></div>
+      <div class="chip"><span class="chip-label">5xx&nbsp;</span><span class="chip-val text-red" id="c-5xx">0</span></div>
+      <div class="chip"><span class="chip-label">Cache Hits&nbsp;</span><span class="chip-val text-green" id="c-hits">0</span></div>
+      <div class="chip"><span class="chip-label">Avg&nbsp;</span><span class="chip-val text-yellow" id="c-avg">0ms</span></div>
+    </div>
+
+    <!-- ── Mini stat panels ── -->
+    <div class="mini-charts">
+      <div class="mini-panel">
+        <div class="mini-label">Fastest Response</div>
+        <div class="mini-val text-green" id="m-fastest">—</div>
+      </div>
+      <div class="mini-panel">
+        <div class="mini-label">Slowest Response</div>
+        <div class="mini-val text-red" id="m-slowest">—</div>
+      </div>
+      <div class="mini-panel">
+        <div class="mini-label">Cache Hit Rate</div>
+        <div class="mini-val text-accent" id="m-hitrate">—</div>
+      </div>
+    </div>
+
+    <!-- ── Log terminal ── -->
+    <div class="log-terminal">
+      <div class="log-bar">
+        <div class="dot dot-r"></div>
+        <div class="dot dot-y"></div>
+        <div class="dot dot-g"></div>
+        <div class="bar-title">server.log — live tail</div>
+        <span id="entry-count" style="font-family:var(--mono);font-size:.72rem;color:var(--text-muted)">0 entries</span>
+        <button class="pause-btn" id="pause-indicator" onclick="togglePause()">LIVE</button>
+      </div>
+
+      <div class="log-header">
+        <span>TIMESTAMP</span>
+        <span>METHOD</span>
+        <span>STATUS</span>
+        <span>CACHE</span>
+        <span>PATH</span>
+        <span style="text-align:right">MS</span>
+        <span style="text-align:right">BYTES</span>
+        <span>IP</span>
+      </div>
+
+      <div class="log-body" id="log-body">
+        <div class="empty-state">
+          <div class="icon">📋</div>
+          <span>Waiting for requests…</span>
+          <span style="font-size:.72rem;opacity:.7">Make a request to see logs here</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.logs-page -->
+
+  <style>
+    @keyframes livePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(52,211,153,.5); }
+      50%       { box-shadow: 0 0 0 5px rgba(52,211,153,0); }
+    }
+  </style>
+
+  <script>
+    // ══════════════════════════════════════════════════════
+    // State
+    // ══════════════════════════════════════════════════════
+    let allEntries = [];
+    let paused     = false;
+    let autoScroll = true;
+    let activeFilter = 'all';
+    let searchTerm   = '';
+    let lastSeenCount = 0;
+
+    // ── Status code → CSS class ──────────────────────────
+    function statusClass(s) {
+      if (s >= 500) return 's5xx';
+      if (s >= 400) return 's4xx';
+      if (s >= 300) return 's3xx';
+      return 's2xx';
+    }
+    function statusColor(s) {
+      if (s >= 500) return 'text-red';
+      if (s >= 400) return 'text-yellow';
+      if (s >= 300) return 'text-cyan';
+      return 'text-green';
+    }
+    function methodColor(m) {
+      return m === 'GET' ? 'text-green' : m === 'POST' ? 'text-yellow' : 'text-cyan';
+    }
+
+    // ── Build one log row ────────────────────────────────
+    function buildRow(e, isNew) {
+      const sc = statusClass(e.status);
+      const mc = methodColor(e.method);
+      const cc = statusColor(e.status);
+      const newClass = isNew ? ' new' : '';
+      const hitClass = e.cache_hit ? ' hit' : '';
+      const errClass = sc === 's5xx' ? ' s5xx' : sc === 's4xx' ? ' s4xx' : '';
+
+      return `
+      <div class="log-entry${newClass}${hitClass}${errClass}">
+        <span class="col-ts">${e.ts || e.time || '—'}</span>
+        <span class="col-method ${mc}">${e.method || 'GET'}</span>
+        <span class="col-status ${cc}">${e.status}</span>
+        <span class="col-cache">${e.cache_hit
+          ? '<span class="cache-hit" title="Cache hit">⚡HIT</span>'
+          : '<span class="cache-miss">  —</span>'}</span>
+        <span class="col-path">${escHtml(e.path || e.msg || '—')}</span>
+        <span class="col-ms ${e.duration_ms > 100 ? 'text-yellow' : ''}">${
+          e.duration_ms != null ? e.duration_ms.toFixed(1) + 'ms' : '—'}</span>
+        <span class="col-bytes">${
+          e.bytes_sent != null ? fmtBytes(e.bytes_sent) : '—'}</span>
+        <span class="col-ip">${e.client_ip || e.ip || '—'}</span>
+      </div>`;
+    }
+
+    function escHtml(s) {
+      return String(s)
+        .replace(/&/g,'&amp;')
+        .replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;');
+    }
+
+    function fmtBytes(n) {
+      if (n < 1024) return n + 'B';
+      if (n < 1048576) return (n/1024).toFixed(0) + 'KB';
+      return (n/1048576).toFixed(1) + 'MB';
+    }
+
+    // ── Apply filter + search ────────────────────────────
+    function applyFilter() {
+      searchTerm = document.getElementById('search-input').value.toLowerCase();
+      renderEntries();
+    }
+
+    function setFilter(f) {
+      activeFilter = f;
+      // Update chip styles
+      ['all','2xx','4xx','5xx','hit','miss'].forEach(id => {
+        const el = document.getElementById('f-' + id);
+        if (!el) return;
+        el.className = 'filter-chip';
+        if (id === f) {
+          el.className += id === '5xx' ? ' on-red' :
+                          id === '4xx' ? ' on-yellow' :
+                          id === 'hit' ? ' on-green' : ' on';
+        }
+      });
+      renderEntries();
+    }
+
+    function matchFilter(e) {
+      if (activeFilter === '2xx' && (e.status < 200 || e.status >= 300)) return false;
+      if (activeFilter === '4xx' && (e.status < 400 || e.status >= 500)) return false;
+      if (activeFilter === '5xx' && e.status < 500) return false;
+      if (activeFilter === 'hit'  && !e.cache_hit) return false;
+      if (activeFilter === 'miss' && e.cache_hit)  return false;
+      if (searchTerm) {
+        const line = ((e.path||'') + (e.client_ip||e.ip||'') + (e.status||'')).toLowerCase();
+        if (!line.includes(searchTerm)) return false;
+      }
+      return true;
+    }
+
+    // ── Render filtered entries ──────────────────────────
+    function renderEntries() {
+      const body = document.getElementById('log-body');
+      const visible = allEntries.filter(matchFilter);
+
+      if (!visible.length) {
+        body.innerHTML = `<div class="empty-state">
+          <div class="icon">🔍</div>
+          <span>No matching log entries</span>
+        </div>`;
+        return;
+      }
+
+      // Show newest at bottom; batch render
+      body.innerHTML = visible.map((e, i) => buildRow(e, false)).join('');
+      updateSummary();
+      if (autoScroll) scrollBottom();
+    }
+
+    // ── Update summary chips ─────────────────────────────
+    function updateSummary() {
+      const ents = allEntries.filter(e => e.status != null);
+      const s2 = ents.filter(e => e.status >= 200 && e.status < 300).length;
+      const s4 = ents.filter(e => e.status >= 400 && e.status < 500).length;
+      const s5 = ents.filter(e => e.status >= 500).length;
+      const hits = ents.filter(e => e.cache_hit).length;
+      const times = ents.map(e => e.duration_ms).filter(Boolean);
+      const avg = times.length ? times.reduce((a,b) => a+b, 0) / times.length : 0;
+      const fast = times.length ? Math.min(...times) : null;
+      const slow = times.length ? Math.max(...times) : null;
+
+      document.getElementById('c-total').textContent = allEntries.length;
+      document.getElementById('c-2xx').textContent   = s2;
+      document.getElementById('c-4xx').textContent   = s4;
+      document.getElementById('c-5xx').textContent   = s5;
+      document.getElementById('c-hits').textContent  = hits;
+      document.getElementById('c-avg').textContent   = avg.toFixed(1) + 'ms';
+      document.getElementById('m-fastest').textContent = fast != null ? fast.toFixed(2) + 'ms' : '—';
+      document.getElementById('m-slowest').textContent = slow != null ? slow.toFixed(2) + 'ms' : '—';
+      document.getElementById('m-hitrate').textContent = ents.length
+        ? Math.round((hits / ents.length) * 100) + '%' : '—';
+      document.getElementById('entry-count').textContent = allEntries.length + ' entries';
+    }
+
+    // ── Fetch from API ───────────────────────────────────
+    async function fetchLogs() {
+      if (paused) return;
+      try {
+        const r = await fetch('/api/logs?limit=500');
+        const d = await r.json();
+        const entries = d.entries || [];
+
+        if (entries.length !== lastSeenCount) {
+          allEntries = entries;
+          lastSeenCount = entries.length;
+          renderEntries();
+          // Flash new rows
+          const body = document.getElementById('log-body');
+          const newRows = body.querySelectorAll('.new');
+          setTimeout(() => newRows.forEach(r => r.classList.remove('new')), 600);
+        }
+      } catch (e) {
+        // Server might be starting up
+      }
+    }
+
+    // ── Controls ─────────────────────────────────────────
+    function togglePause() {
+      paused = !paused;
+      const btn = document.getElementById('pause-btn');
+      const ind = document.getElementById('pause-indicator');
+      if (paused) {
+        btn.textContent = '▶ Resume';
+        btn.classList.add('active');
+        ind.textContent = 'PAUSED';
+        ind.classList.add('paused');
+      } else {
+        btn.textContent = '⏸ Pause';
+        btn.classList.remove('active');
+        ind.textContent = 'LIVE';
+        ind.classList.remove('paused');
+        fetchLogs();
+      }
+    }
+
+    function scrollBottom() {
+      const body = document.getElementById('log-body');
+      body.scrollTop = body.scrollHeight;
+      autoScroll = true;
+    }
+
+    function clearLocal() {
+      allEntries = [];
+      lastSeenCount = -1; // force re-render on next poll
+      document.getElementById('log-body').innerHTML = `
+        <div class="empty-state">
+          <div class="icon">📋</div>
+          <span>Cleared local view</span>
+          <span style="font-size:.72rem;opacity:.7">New logs will appear shortly</span>
+        </div>`;
+      updateSummary();
+    }
+
+    // Detect manual scroll (don't auto-scroll if user is reading up)
+    document.addEventListener('DOMContentLoaded', () => {
+      const body = document.getElementById('log-body');
+      body.addEventListener('scroll', () => {
+        const atBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 30;
+        autoScroll = atBottom;
+      });
+    });
+
+    // Start
+    fetchLogs();
+    setInterval(fetchLogs, 2000);
+  </script>
+</body>
+</html>
